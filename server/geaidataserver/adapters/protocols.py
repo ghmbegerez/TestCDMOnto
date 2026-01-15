@@ -320,3 +320,90 @@ class ProjectDataAdapter(Protocol):
             True if column added
         """
         ...
+
+
+# -----------------------------------------------------------------------------
+# Connection Repository Adapter (NEW)
+# -----------------------------------------------------------------------------
+
+if TYPE_CHECKING:
+    from geaidataserver.connections.models import Connection
+
+
+@runtime_checkable
+class ConnectionRepositoryAdapter(Protocol):
+    """Interface for Connection persistence.
+
+    Manages CRUD operations for Connection entities.
+
+    Implementations:
+    - InMemoryConnectionAdapter: For testing
+    - ConnectionDuckDBAdapter: DuckDB storage (future)
+    """
+
+    def save_connection(self, connection: "Connection") -> None:
+        """Save a connection.
+
+        Args:
+            connection: Connection to save
+        """
+        ...
+
+    def get_connection(self, project_id: str, connection_id: str) -> "Connection | None":
+        """Get connection by ID.
+
+        Args:
+            project_id: Project identifier
+            connection_id: Connection identifier
+
+        Returns:
+            Connection if found, None otherwise
+        """
+        ...
+
+    def get_connection_by_name(self, project_id: str, name: str) -> "Connection | None":
+        """Get connection by name.
+
+        Args:
+            project_id: Project identifier
+            name: Connection name
+
+        Returns:
+            Connection if found, None otherwise
+        """
+        ...
+
+    def list_connections(self, project_id: str) -> "list[Connection]":
+        """List all connections for a project.
+
+        Args:
+            project_id: Project identifier
+
+        Returns:
+            List of connections
+        """
+        ...
+
+    def delete_connection(self, project_id: str, connection_id: str) -> bool:
+        """Delete a connection.
+
+        Args:
+            project_id: Project identifier
+            connection_id: Connection identifier
+
+        Returns:
+            True if deleted, False if not found
+        """
+        ...
+
+    def connection_exists(self, project_id: str, connection_id: str) -> bool:
+        """Check if connection exists.
+
+        Args:
+            project_id: Project identifier
+            connection_id: Connection identifier
+
+        Returns:
+            True if exists
+        """
+        ...
