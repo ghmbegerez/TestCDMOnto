@@ -14,21 +14,36 @@ Architecture:
     - Multiple connections per project (DuckDB, Neo4j, ODBC)
     - Clean separation between schema definitions and data execution
     - Proper capability-based access control
+
+Bootstrap Architecture:
+    The platform uses a "bootstrap" pattern for startup:
+    1. System connection config is read from YAML (NOT from DB)
+    2. This avoids circular dependency: can't query DB to get DB connection
+    3. CDM/Ontology metadata is stored via the system connection
+
+    Usage:
+        api = DataPlatformApi.create_with_bootstrap()  # Uses default config
+        api = DataPlatformApi.create_with_bootstrap(config_path="custom.yaml")
 """
 
 from __future__ import annotations
 
+import logging
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 from geaidataserver.api.cdm_api import CDMApi
 from geaidataserver.api.ontology_api import OntologyApi
 from geaidataserver.api.connection_api import ConnectionApi
 from geaidataserver.connections.services.connection_service import ConnectionService
+from geaidataserver.connections.repository import ConnectionRepository, InMemoryConnectionAdapter
+from geaidataserver.connections.bootstrap import load_bootstrap_connections
 
 if TYPE_CHECKING:
     from geaidataserver.cdm.repository import CDMRepository
     from geaidataserver.ontology.repository import OntologyRepository
-    from geaidataserver.connections.repository import ConnectionRepository
+
+logger = logging.getLogger(__name__)
 
 
 class DataPlatformApi:
@@ -201,3 +216,84 @@ class DataPlatformApi:
     def close(self) -> None:
         """Close all resources."""
         self._connections.close_all()
+
+    # -------------------------------------------------------------------------
+    # Factory Methods
+    # -------------------------------------------------------------------------
+
+    @classmethod
+    def create_with_bootstrap(
+        cls,
+        config_path: str | Path | None = None,
+        cdm_repository: "CDMRepository | None" = None,
+        ontology_repository: "OntologyRepository | None" = None,
+    ) -> "DataPlatformApi":
+        """Create DataPlatformApi with bootstrap connections.
+
+        This is the recommended way to create the API. It:
+        1. Loads bootstrap connections from config (not DB)
+        2. Creates connection-based CDM/Ontology adapters
+        3. Pre-connects to bootstrap connections (e.g., system)
+
+        Args:
+            config_path: Path to connections config (default: config/connections.yaml)
+            cdm_repository: Optional custom CDM repository (if None, uses connection-based)
+            ontology_repository: Optional custom Ontology repository
+
+        Returns:
+            Configured DataPlatformApi instance
+
+        Usage:
+            # Default (in-memory for dev)
+            api = DataPlatformApi.create_with_bootstrap()
+
+            # With custom config
+            api = DataPlatformApi.create_with_bootstrap("prod_config.yaml")
+        """
+        # 1. Load bootstrap connections from config (NOT from DB)
+        bootstrap_conns = load_bootstrap_connections(config_path)
+        logger.info(f"Loaded {len(bootstrap_conns)} bootstrap connection(s)")
+
+        # 2. Create connection repository with bootstrap
+        # User connections are stored in memory (will add DuckDB persistence later)
+        conn_adapter = InMemoryConnectionAdapter()
+        conn_repo = ConnectionRepository(conn_adapter, bootstrap_connections=bootstrap_conns)
+
+        # 3. Create connection service and register bootstrap connectors
+        conn_service = ConnectionService(conn_repo)
+        conn_service.register_bootstrap_connectors()
+
+        # 4. Create ConnectionApi
+        connection_api = ConnectionApi(conn_service)
+
+        # 5. Create CDM/Ontology adapters that use ConnectionApi
+        # If custom repositories not provided, create connection-based ones
+        if cdm_repository is None:
+            from geaidataserver.adapters.connection_based import CDMConnectionAdapter
+            from geaidataserver.cdm.repository import CDMRepository
+
+            cdm_adapter = CDMConnectionAdapter(connection_api)
+            cdm_repository = CDMRepository(cdm_adapter)
+            logger.info("Created CDM repository with connection-based adapter")
+
+        if ontology_repository is None:
+            from geaidataserver.adapters.connection_based import OntologyConnectionAdapter
+            from geaidataserver.ontology.repository import OntologyRepository
+
+            onto_adapter = OntologyConnectionAdapter(connection_api)
+            ontology_repository = OntologyRepository(onto_adapter)
+            logger.info("Created Ontology repository with connection-based adapter")
+
+        # 6. Create APIs
+        cdm_api = CDMApi(cdm_repository)
+        ontology_api = OntologyApi(ontology_repository)
+
+        # 7. Create instance (bypass normal __init__)
+        instance = cls.__new__(cls)
+        instance._cdm = cdm_api
+        instance._ontology = ontology_api
+        instance._connections = connection_api
+        instance._conn_service = conn_service
+
+        logger.info("DataPlatformApi initialized with bootstrap connections")
+        return instance

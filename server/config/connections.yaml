@@ -1,0 +1,20 @@
+# Bootstrap connections configuration
+# These connections are loaded from config (NOT from database)
+# to avoid bootstrap cycle problems.
+
+bootstrap:
+  # System connection - used for internal metadata storage
+  # CDM packs, Ontology definitions, and user connections are stored here
+  system:
+    id: "system"
+    project_id: "__system__"
+    connector_type: "duckdb"
+    name: "system"
+    config:
+      # Use environment variable with default fallback
+      # ${VAR:default} syntax - expands VAR or uses default
+      path: "${GEAI_SYSTEM_DB_PATH::memory:}"
+    enabled_capabilities: []  # Empty = all capabilities enabled
+    metadata:
+      description: "System metadata storage"
+      managed: true

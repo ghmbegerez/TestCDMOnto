@@ -58,11 +58,64 @@ class ConnectionService:
             capability="execute_sql",
             params={"sql": "SELECT * FROM users"}
         )
+
+        # With bootstrap connections
+        from geaidataserver.connections.bootstrap import load_bootstrap_connections
+        bootstrap = load_bootstrap_connections()
+        repo = ConnectionRepository(adapter, bootstrap_connections=bootstrap)
+        service = ConnectionService(repo)
+        service.register_bootstrap_connectors()  # Pre-connects bootstrap
     """
 
     def __init__(self, repository: ConnectionRepository) -> None:
         self._repository = repository
         self._active_connectors: dict[str, Connector] = {}
+
+    # -------------------------------------------------------------------------
+    # Bootstrap Operations
+    # -------------------------------------------------------------------------
+
+    def register_bootstrap_connectors(self) -> None:
+        """Pre-register connectors for bootstrap connections.
+
+        This connects to all bootstrap connections at startup, making them
+        immediately available for use (e.g., system connection for CDM storage).
+        """
+        bootstrap_conns = self._repository.get_bootstrap_connections()
+
+        for conn in bootstrap_conns:
+            try:
+                connector = self._get_or_create_connector(conn)
+                logger.info(
+                    f"Registered bootstrap connector: {conn.name} ({conn.id}) "
+                    f"[{conn.connector_type}]"
+                )
+            except Exception as e:
+                logger.error(
+                    f"Failed to register bootstrap connector {conn.name}: {e}"
+                )
+                raise RuntimeError(
+                    f"Bootstrap connection '{conn.name}' failed to connect: {e}"
+                )
+
+    def get_bootstrap_connection(self, connection_id: str) -> Connection | None:
+        """Get a bootstrap connection by ID.
+
+        Args:
+            connection_id: Connection identifier (e.g., "system")
+
+        Returns:
+            Connection if it's a bootstrap connection, None otherwise
+        """
+        if self._repository.is_bootstrap(connection_id):
+            for conn in self._repository.get_bootstrap_connections():
+                if conn.id == connection_id:
+                    return conn
+        return None
+
+    def is_bootstrap_connection(self, connection_id: str) -> bool:
+        """Check if a connection is a bootstrap connection."""
+        return self._repository.is_bootstrap(connection_id)
 
     # -------------------------------------------------------------------------
     # Connector Type Operations (catalog)

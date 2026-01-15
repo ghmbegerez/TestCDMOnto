@@ -272,3 +272,111 @@ class TestDataPlatformApiLifecycle:
         # Should still work (reconnects)
         result = api.connections.execute_sql("proj-1", conn.id, "SELECT 1")
         assert result.success is True
+
+
+class TestDataPlatformApiBootstrap:
+    """Tests for DataPlatformApi with bootstrap connections."""
+
+    def test_create_with_bootstrap_default(self):
+        """Test creating API with default bootstrap config."""
+        api = DataPlatformApi.create_with_bootstrap()
+
+        # Should have system connection available
+        system_conn = api.connections.get("__system__", "system")
+        assert system_conn is not None
+        assert system_conn.id == "system"
+        assert system_conn.connector_type == "duckdb"
+
+        api.close()
+
+    def test_create_with_bootstrap_custom_config(self, tmp_path):
+        """Test creating API with custom config file."""
+        config_file = tmp_path / "connections.yaml"
+        config_file.write_text("""
+bootstrap:
+  system:
+    id: "system"
+    project_id: "__system__"
+    connector_type: "duckdb"
+    name: "system"
+    config:
+      path: ":memory:"
+    metadata:
+      custom: true
+""")
+
+        api = DataPlatformApi.create_with_bootstrap(config_path=config_file)
+
+        system_conn = api.connections.get("__system__", "system")
+        assert system_conn is not None
+        assert system_conn.metadata.get("custom") is True
+
+        api.close()
+
+    def test_bootstrap_connection_is_usable(self):
+        """Test that bootstrap connection can execute queries."""
+        api = DataPlatformApi.create_with_bootstrap()
+
+        # Execute SQL via bootstrap connection
+        result = api.connections.execute_sql(
+            project_id="__system__",
+            connection_id="system",
+            sql="SELECT 1 AS test",
+        )
+
+        assert result.success is True
+        assert len(result.data) == 1
+        assert result.data[0]["test"] == 1
+
+        api.close()
+
+    def test_bootstrap_and_user_connections(self):
+        """Test using both bootstrap and user connections."""
+        api = DataPlatformApi.create_with_bootstrap()
+
+        # Verify bootstrap connection exists
+        system_conn = api.connections.get("__system__", "system")
+        assert system_conn is not None
+
+        # Create user connection
+        user_conn = api.connections.create(
+            project_id="proj-1",
+            connector_type="duckdb",
+            name="user_db",
+            config={"path": ":memory:"},
+        )
+
+        # Both should be usable
+        result1 = api.connections.execute_sql("__system__", "system", "SELECT 1")
+        result2 = api.connections.execute_sql("proj-1", user_conn.id, "SELECT 2")
+
+        assert result1.success is True
+        assert result2.success is True
+
+        api.close()
+
+    def test_cdm_uses_connection_api(self):
+        """Test that CDM operations use ConnectionApi."""
+        api = DataPlatformApi.create_with_bootstrap()
+
+        # CDM API should be available
+        assert api.cdm is not None
+
+        # List packs (should work even if empty)
+        packs = api.cdm.list_packs()
+        assert isinstance(packs, list)
+
+        api.close()
+
+    def test_ontology_uses_connection_api(self):
+        """Test that Ontology operations use ConnectionApi."""
+        api = DataPlatformApi.create_with_bootstrap()
+
+        # Ontology API should be available
+        assert api.ontology is not None
+
+        # List packs (should work even if empty)
+        packs = api.ontology.list_packs()
+        assert isinstance(packs, list)
+
+        api.close()

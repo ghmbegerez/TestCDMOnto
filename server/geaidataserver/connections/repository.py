@@ -21,6 +21,7 @@ class ConnectionRepository:
     """Repository for Connection entities.
 
     Uses an adapter for actual storage operations.
+    Supports bootstrap connections loaded from config (not stored in DB).
 
     Usage:
         adapter = ConnectionDuckDBAdapter(conn)
@@ -37,10 +38,32 @@ class ConnectionRepository:
         # Get connection
         conn = repo.get(project_id="proj-1", connection_id="conn-1")
         conn = repo.get_by_name(project_id="proj-1", name="lakehouse")
+
+        # With bootstrap connections (loaded from config, not DB)
+        from geaidataserver.connections.bootstrap import load_bootstrap_connections
+        bootstrap = load_bootstrap_connections()
+        repo = ConnectionRepository(adapter, bootstrap_connections=bootstrap)
     """
 
-    def __init__(self, adapter: ConnectionRepositoryAdapter) -> None:
+    def __init__(
+        self,
+        adapter: ConnectionRepositoryAdapter,
+        bootstrap_connections: list[Connection] | None = None,
+    ) -> None:
+        """Initialize repository.
+
+        Args:
+            adapter: Storage adapter for persistence
+            bootstrap_connections: Connections loaded from config (not stored in DB)
+        """
         self._adapter = adapter
+        # Index bootstrap connections by ID for fast lookup
+        self._bootstrap: dict[str, Connection] = {}
+        self._bootstrap_by_name: dict[str, Connection] = {}
+        for conn in bootstrap_connections or []:
+            self._bootstrap[conn.id] = conn
+            key = f"{conn.project_id}:{conn.name}"
+            self._bootstrap_by_name[key] = conn
 
     def create(
         self,
@@ -106,6 +129,9 @@ class ConnectionRepository:
         Returns:
             Connection if found, None otherwise
         """
+        # Check bootstrap connections first (not stored in DB)
+        if connection_id in self._bootstrap:
+            return self._bootstrap[connection_id]
         return self._adapter.get_connection(project_id, connection_id)
 
     def get_by_name(self, project_id: str, name: str) -> Connection | None:
@@ -118,6 +144,10 @@ class ConnectionRepository:
         Returns:
             Connection if found, None otherwise
         """
+        # Check bootstrap connections first
+        key = f"{project_id}:{name}"
+        if key in self._bootstrap_by_name:
+            return self._bootstrap_by_name[key]
         return self._adapter.get_connection_by_name(project_id, name)
 
     def list(self, project_id: str) -> list[Connection]:
@@ -127,16 +157,33 @@ class ConnectionRepository:
             project_id: Project identifier
 
         Returns:
-            List of connections
+            List of connections (includes bootstrap connections)
         """
-        return self._adapter.list_connections(project_id)
+        # Get bootstrap connections for this project
+        bootstrap_conns = [
+            conn for conn in self._bootstrap.values()
+            if conn.project_id == project_id
+        ]
+        # Get stored connections
+        stored_conns = self._adapter.list_connections(project_id)
+        # Combine (bootstrap first)
+        return bootstrap_conns + stored_conns
 
     def update(self, connection: Connection) -> None:
         """Update a connection.
 
         Args:
             connection: Connection to update
+
+        Raises:
+            ValueError: If trying to update a bootstrap connection
         """
+        # Protect bootstrap connections from updates
+        if connection.id in self._bootstrap:
+            raise ValueError(
+                f"Cannot update bootstrap connection '{connection.id}'. "
+                "Bootstrap connections are read-only (configured in config file)."
+            )
         self._adapter.save_connection(connection)
         logger.info(f"Updated connection '{connection.name}' ({connection.id})")
 
@@ -149,7 +196,16 @@ class ConnectionRepository:
 
         Returns:
             True if deleted, False if not found
+
+        Raises:
+            ValueError: If trying to delete a bootstrap connection
         """
+        # Protect bootstrap connections from deletion
+        if connection_id in self._bootstrap:
+            raise ValueError(
+                f"Cannot delete bootstrap connection '{connection_id}'. "
+                "Bootstrap connections are read-only (configured in config file)."
+            )
         result = self._adapter.delete_connection(project_id, connection_id)
         if result:
             logger.info(f"Deleted connection '{connection_id}' from project '{project_id}'")
@@ -165,7 +221,29 @@ class ConnectionRepository:
         Returns:
             True if exists
         """
+        # Check bootstrap first
+        if connection_id in self._bootstrap:
+            return True
         return self._adapter.connection_exists(project_id, connection_id)
+
+    def is_bootstrap(self, connection_id: str) -> bool:
+        """Check if connection is a bootstrap connection.
+
+        Args:
+            connection_id: Connection identifier
+
+        Returns:
+            True if it's a bootstrap connection
+        """
+        return connection_id in self._bootstrap
+
+    def get_bootstrap_connections(self) -> list[Connection]:
+        """Get all bootstrap connections.
+
+        Returns:
+            List of bootstrap connections
+        """
+        return list(self._bootstrap.values())
 
 
 class InMemoryConnectionAdapter:
