@@ -143,9 +143,10 @@ class DuckDBConnector(BaseConnector):
         if not sql:
             return CapabilityResult.error_result("SQL query is required")
 
-        # Add limit if not present
+        # Add limit if not present (check for LIMIT keyword, not substring)
         sql_upper = sql.upper().strip()
-        if "LIMIT" not in sql_upper and sql_upper.startswith("SELECT"):
+        has_limit = " LIMIT " in sql_upper or sql_upper.endswith(" LIMIT") or sql_upper.rstrip(";").endswith(" LIMIT")
+        if not has_limit and sql_upper.startswith("SELECT"):
             sql = f"{sql} LIMIT {limit}"
 
         if parameters:

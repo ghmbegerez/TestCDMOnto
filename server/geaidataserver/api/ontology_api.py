@@ -212,8 +212,8 @@ class OntologyApi:
         return {
             "relationship": relationship_ref,
             "direction": direction,
-            "from_type": rel_type.from_type,
-            "to_type": rel_type.to_type,
+            "from_type": rel_type.from_object,
+            "to_type": rel_type.to_object,
             "query": query,
             "derivation_type": derived_by.get("type", "KEY_MATCH"),
         }

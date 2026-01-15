@@ -10,7 +10,7 @@ Entities:
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timezone
 from enum import Enum
 from typing import Any
 
@@ -114,7 +114,7 @@ class Connection:
     network_profile: str = "default"
     enabled_capabilities: list[str] = field(default_factory=list)
     status: ConnectionStatus = ConnectionStatus.ACTIVE
-    created_at: datetime = field(default_factory=datetime.utcnow)
+    created_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
     metadata: dict[str, Any] = field(default_factory=dict)
 
     def is_capability_enabled(self, capability_name: str) -> bool:

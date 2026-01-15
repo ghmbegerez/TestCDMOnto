@@ -86,8 +86,9 @@ class OntologyConnectionAdapter:
                 ref VARCHAR NOT NULL,
                 version VARCHAR NOT NULL,
                 pack_name VARCHAR,
-                cdm_entity_ref VARCHAR,
-                label VARCHAR,
+                backed_by_cdm VARCHAR,
+                table_name VARCHAR,
+                description VARCHAR,
                 properties JSON,
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                 UNIQUE(ref, version)
@@ -101,11 +102,11 @@ class OntologyConnectionAdapter:
                 ref VARCHAR NOT NULL,
                 version VARCHAR NOT NULL,
                 pack_name VARCHAR,
-                from_type VARCHAR NOT NULL,
-                to_type VARCHAR NOT NULL,
+                from_object VARCHAR NOT NULL,
+                to_object VARCHAR NOT NULL,
                 cardinality VARCHAR,
                 derived_by JSON,
-                properties JSON,
+                description VARCHAR,
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                 UNIQUE(ref, version)
             )
@@ -265,15 +266,16 @@ class OntologyConnectionAdapter:
 
         self._execute_mutation(f"""
             INSERT INTO {SCHEMA}.ontology_object_types
-            (id, ref, version, pack_name, cdm_entity_ref, label, properties, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            (id, ref, version, pack_name, backed_by_cdm, table_name, description, properties, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT (ref, version) DO UPDATE SET
-                cdm_entity_ref = EXCLUDED.cdm_entity_ref,
-                label = EXCLUDED.label,
+                backed_by_cdm = EXCLUDED.backed_by_cdm,
+                table_name = EXCLUDED.table_name,
+                description = EXCLUDED.description,
                 properties = EXCLUDED.properties
         """, [
             type_id, obj_type.ref, obj_type.version, pack_name,
-            obj_type.cdm_entity_ref, obj_type.label, properties, now
+            obj_type.backed_by_cdm, obj_type.table_name, obj_type.description, properties, now
         ])
 
     def list_object_types(self, pack_name: str, version: str) -> list[ObjectType]:
@@ -314,22 +316,21 @@ class OntologyConnectionAdapter:
         type_id = str(uuid4())
         now = datetime.now(timezone.utc).isoformat()
         derived_by = json.dumps(rel_type.derived_by or {})
-        properties = json.dumps(rel_type.properties or {})
 
         self._execute_mutation(f"""
             INSERT INTO {SCHEMA}.ontology_relationship_types
-            (id, ref, version, pack_name, from_type, to_type, cardinality, derived_by, properties, created_at)
+            (id, ref, version, pack_name, from_object, to_object, cardinality, derived_by, description, created_at)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT (ref, version) DO UPDATE SET
-                from_type = EXCLUDED.from_type,
-                to_type = EXCLUDED.to_type,
+                from_object = EXCLUDED.from_object,
+                to_object = EXCLUDED.to_object,
                 cardinality = EXCLUDED.cardinality,
                 derived_by = EXCLUDED.derived_by,
-                properties = EXCLUDED.properties
+                description = EXCLUDED.description
         """, [
             type_id, rel_type.ref, rel_type.version, pack_name,
-            rel_type.from_type, rel_type.to_type, rel_type.cardinality,
-            derived_by, properties, now
+            rel_type.from_object, rel_type.to_object, rel_type.cardinality,
+            derived_by, rel_type.description, now
         ])
 
     def list_relationship_types(self, pack_name: str, version: str) -> list[RelationshipType]:
@@ -429,8 +430,9 @@ class OntologyConnectionAdapter:
         return {
             "ref": obj_type.ref,
             "version": obj_type.version,
-            "cdm_entity_ref": obj_type.cdm_entity_ref,
-            "label": obj_type.label,
+            "backed_by_cdm": obj_type.backed_by_cdm,
+            "table_name": obj_type.table_name,
+            "description": obj_type.description,
             "properties": obj_type.properties,
         }
 
@@ -439,11 +441,11 @@ class OntologyConnectionAdapter:
         return {
             "ref": rel_type.ref,
             "version": rel_type.version,
-            "from_type": rel_type.from_type,
-            "to_type": rel_type.to_type,
+            "from_object": rel_type.from_object,
+            "to_object": rel_type.to_object,
             "cardinality": rel_type.cardinality,
             "derived_by": rel_type.derived_by,
-            "properties": rel_type.properties,
+            "description": rel_type.description,
         }
 
     def _dict_to_pack(self, data: dict[str, Any]) -> OntologyPack:
@@ -468,8 +470,9 @@ class OntologyConnectionAdapter:
         return ObjectType(
             ref=data["ref"],
             version=data.get("version", "1.0.0"),
-            cdm_entity_ref=data.get("cdm_entity_ref"),
-            label=data.get("label"),
+            backed_by_cdm=data.get("backed_by_cdm"),
+            table_name=data.get("table_name", ""),
+            description=data.get("description"),
             properties=data.get("properties", {}),
         )
 
@@ -478,11 +481,11 @@ class OntologyConnectionAdapter:
         return RelationshipType(
             ref=data["ref"],
             version=data.get("version", "1.0.0"),
-            from_type=data["from_type"],
-            to_type=data["to_type"],
+            from_object=data["from_object"],
+            to_object=data["to_object"],
             cardinality=data.get("cardinality", "ONE_TO_MANY"),
             derived_by=data.get("derived_by", {}),
-            properties=data.get("properties", {}),
+            description=data.get("description"),
         )
 
     def _row_to_object_type(self, row: dict[str, Any]) -> ObjectType:
@@ -490,8 +493,9 @@ class OntologyConnectionAdapter:
         return ObjectType(
             ref=row["ref"],
             version=row["version"],
-            cdm_entity_ref=row.get("cdm_entity_ref"),
-            label=row.get("label"),
+            backed_by_cdm=row.get("backed_by_cdm"),
+            table_name=row.get("table_name", ""),
+            description=row.get("description"),
             properties=self._parse_json(row.get("properties")) or {},
         )
 
@@ -500,11 +504,11 @@ class OntologyConnectionAdapter:
         return RelationshipType(
             ref=row["ref"],
             version=row["version"],
-            from_type=row["from_type"],
-            to_type=row["to_type"],
+            from_object=row["from_object"],
+            to_object=row["to_object"],
             cardinality=row.get("cardinality", "ONE_TO_MANY"),
             derived_by=self._parse_json(row.get("derived_by")) or {},
-            properties=self._parse_json(row.get("properties")) or {},
+            description=row.get("description"),
         )
 
     def _row_to_action(self, row: dict[str, Any]) -> ActionContract:

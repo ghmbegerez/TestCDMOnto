@@ -30,9 +30,9 @@ def sample_object_type():
     """Create sample object type."""
     return ObjectType(
         ref="cross.retail.Customer",
-        cdm_entity_ref="cross.retail.Customer",
+        backed_by_cdm="cross.retail.Customer",
         version="1.0.0",
-        label="Customer",
+        description="Customer object type",
     )
 
 
@@ -41,8 +41,8 @@ def sample_relationship_type():
     """Create sample relationship type."""
     return RelationshipType(
         ref="CustomerPlacedOrder",
-        from_type="cross.retail.Customer",
-        to_type="cross.retail.Order",
+        from_object="cross.retail.Customer",
+        to_object="cross.retail.Order",
         cardinality="ONE_TO_MANY",
         version="1.0.0",
         derived_by={
