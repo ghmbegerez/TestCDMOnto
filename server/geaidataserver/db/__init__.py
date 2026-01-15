@@ -1,0 +1,5 @@
+"""Database module - Simple DuckDB storage for GEAI Data Platform."""
+
+from geaidataserver.db.database import Database, get_db
+
+__all__ = ["Database", "get_db"]

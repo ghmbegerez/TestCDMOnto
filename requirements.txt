@@ -1,0 +1,14 @@
+# Server dependencies
+fastapi>=0.100.0
+pydantic>=2.0.0
+uvicorn>=0.23.0
+duckdb>=0.9.0
+
+# Client dependencies
+httpx>=0.24.0
+
+# Microsoft CDM SDK (optional - for loading MS CDM files)
+# cdm
+
+# Development
+pytest>=7.0.0

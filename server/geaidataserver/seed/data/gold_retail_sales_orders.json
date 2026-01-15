@@ -1,0 +1,15 @@
+{
+  "description": "Sample seed data for retail sales orders gold dataset",
+  "rows": [
+    {"id": "ord-001", "customerRef": "cust-001", "createdAt": "2024-01-15 10:30:00", "totalAmount": 150.00, "currency": "USD", "promoCode": "WINTER24"},
+    {"id": "ord-002", "customerRef": "cust-002", "createdAt": "2024-01-16 14:20:00", "totalAmount": 280.50, "currency": "USD", "promoCode": null},
+    {"id": "ord-003", "customerRef": "cust-001", "createdAt": "2024-01-17 09:15:00", "totalAmount": 425.00, "currency": "EUR", "promoCode": "FLASH50"},
+    {"id": "ord-004", "customerRef": "cust-003", "createdAt": "2024-01-18 16:45:00", "totalAmount": 89.99, "currency": "USD", "promoCode": "SUMMER24"},
+    {"id": "ord-005", "customerRef": "cust-002", "createdAt": "2024-01-19 11:00:00", "totalAmount": 1250.00, "currency": "GBP", "promoCode": null},
+    {"id": "ord-006", "customerRef": "cust-004", "createdAt": "2024-01-20 13:30:00", "totalAmount": 67.50, "currency": "USD", "promoCode": "WINTER24"},
+    {"id": "ord-007", "customerRef": "cust-001", "createdAt": "2024-01-21 08:00:00", "totalAmount": 3500.00, "currency": "JPY", "promoCode": null},
+    {"id": "ord-008", "customerRef": "cust-005", "createdAt": "2024-01-22 17:20:00", "totalAmount": 199.99, "currency": "USD", "promoCode": "FLASH50"},
+    {"id": "ord-009", "customerRef": "cust-003", "createdAt": "2024-01-23 10:45:00", "totalAmount": 750.00, "currency": "EUR", "promoCode": "SUMMER24"},
+    {"id": "ord-010", "customerRef": "cust-002", "createdAt": "2024-01-24 15:00:00", "totalAmount": 445.00, "currency": "USD", "promoCode": null}
+  ]
+}
