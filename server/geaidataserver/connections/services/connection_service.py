@@ -18,6 +18,7 @@ from geaidataserver.connections.models import (
 from geaidataserver.connections.repository import ConnectionRepository
 from geaidataserver.connections.connectors.base import Connector
 from geaidataserver.connections.connectors.duckdb_connector import DuckDBConnector
+from geaidataserver.connections.connectors.neo4j_connector import Neo4jConnector, NEO4J_AVAILABLE
 
 if TYPE_CHECKING:
     pass
@@ -29,6 +30,10 @@ logger = logging.getLogger(__name__)
 CONNECTOR_REGISTRY: dict[str, type[Connector]] = {
     "duckdb": DuckDBConnector,
 }
+
+# Add Neo4j if available
+if NEO4J_AVAILABLE:
+    CONNECTOR_REGISTRY["neo4j"] = Neo4jConnector
 
 
 class ConnectionService:
